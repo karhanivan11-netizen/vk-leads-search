@@ -1,0 +1,102 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: vkleads
+      POSTGRES_PASSWORD: vkleads
+      POSTGRES_DB: vk_leads
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vkleads"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - app
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://vkleads:vkleads@postgres:5432/vk_leads
+      CORS_ORIGIN: "*"
+      ADMIN_LOGIN: admin
+      ADMIN_PASSWORD: admin
+      ADMIN_SESSION_SECRET: docker-secret-change-in-prod
+      VK_SECRET_KEY: ""
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - app
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://vkleads:vkleads@postgres:5432/vk_leads
+      VK_ACCESS_TOKEN: ${VK_ACCESS_TOKEN}
+      DEBUG_LEADS: ${DEBUG_LEADS:-true}
+    restart: "no"
+    networks:
+      - app
+
+  worker-discover:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://vkleads:vkleads@postgres:5432/vk_leads
+      VK_ACCESS_TOKEN: ${VK_ACCESS_TOKEN}
+    command: ["node", "dist/index.js", "discover-groups"]
+    profiles:
+      - discover
+    restart: "no"
+    networks:
+      - app
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        VITE_API_URL: ""
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3001:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - app
+
+volumes:
+  postgres_data:
+
+networks:
+  app:
+    driver: bridge

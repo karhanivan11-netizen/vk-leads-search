@@ -1,0 +1,30 @@
+{
+  "name": "vk-leads-search",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm run dev -w @vk-leads/backend",
+    "dev:frontend": "npm run dev -w @vk-leads/frontend",
+    "dev:vk": "tsx scripts/dev-vk.ts",
+    "dev:worker": "npm run dev -w @vk-leads/worker",
+    "build": "npm run build -w @vk-leads/shared && npm run build -w @vk-leads/backend && npm run build -w @vk-leads/frontend && npm run build -w @vk-leads/worker",
+    "db:generate": "npm run db:generate -w @vk-leads/backend",
+    "db:migrate": "npm run db:migrate -w @vk-leads/backend",
+    "db:push": "npm run db:push -w @vk-leads/backend",
+    "db:seed": "npm run db:seed -w @vk-leads/backend",
+    "job:collect-posts": "npm run job:collect-posts -w @vk-leads/worker",
+    "deploy:vercel": "vercel --prod",
+    "deploy:vercel:preview": "vercel"
+  },
+  "devDependencies": {
+    "chalk": "^5.3.0",
+    "concurrently": "^8.2.2",
+    "dotenv": "^16.4.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.3.3"
+  }
+}

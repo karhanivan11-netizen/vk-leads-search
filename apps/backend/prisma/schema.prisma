@@ -1,0 +1,217 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  login        String    @unique
+  passwordHash String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model User {
+  id            String    @id @default(cuid())
+  vkUserId      Int       @unique
+  firstName     String?
+  lastName      String?
+  photoUrl      String?
+  trialUsedAt   DateTime?
+  trialEndsAt   DateTime?
+  accessEndsAt  DateTime?
+  tariff        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  subscriptions         Subscription[]
+  payments              Payment[]
+  searchRequests        SearchRequest[]
+  subscriptionPurchases SubscriptionPurchase[]
+}
+
+model BillingConfig {
+  id                   String   @id @default(cuid())
+  pricePerDayRub       Int      @default(49)
+  pricePerMonthRub     Int      @default(990)
+  minDays              Int      @default(1)
+  maxDays              Int      @default(30)
+  minMonths            Int      @default(1)
+  maxMonths            Int      @default(12)
+  daysEnabled          Boolean  @default(true)
+  monthsEnabled        Boolean  @default(true)
+  trialEnabled         Boolean  @default(true)
+  trialDurationMinutes Int      @default(60)
+  discount3Months       Int?
+  discount6Months       Int?
+  discount12Months      Int?
+  labelDays             String?
+  labelMonths           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model SubscriptionPurchase {
+  id          String   @id @default(cuid())
+  userId      String
+  unit        String
+  quantity    Int
+  amountRub   Int
+  grantedDays Int
+  startsAt    DateTime
+  endsAt      DateTime
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Plan {
+  id          String   @id @default(cuid())
+  type        String   @unique // trial, paid_3d, paid_30d
+  durationDays Int
+  price       Int?     // копейки
+  name        String
+
+  subscriptions Subscription[]
+  payments      Payment[]
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  planId    String
+  startsAt  DateTime
+  expiresAt DateTime
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan  @relation(fields: [planId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  userId           String
+  planId           String
+  amount           Int      // копейки
+  status           String   @default("pending") // pending, succeeded, failed, canceled
+  yookassaPaymentId String? @unique
+  yookassaMetadata Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([userId])
+  @@index([yookassaPaymentId])
+}
+
+model Group {
+  id               String    @id @default(cuid())
+  vkGroupId        BigInt    @unique
+  name             String?
+  screenName       String?
+  region           String?
+  priority         Int       @default(0)
+  isActive         Boolean   @default(true)
+  status           String?   @default("found") // found | validated | denied | inactive
+  lastScrapedAt    DateTime?
+  lastCheckAt      DateTime?
+  lastErrorCode    Int?
+  lastErrorMessage String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  leadPosts LeadPost[]
+}
+
+model LeadPost {
+  id              String   @id @default(cuid())
+  groupId         String
+  vkPostId        String
+  vkOwnerId       BigInt
+  text            String   @db.Text
+  publishedAt     DateTime
+  relevanceScore  Float    @default(0) // 0-1: поиск услуги vs предложение
+  intentType      String?  @default("neutral") // demand | offer | neutral
+  intentScore     Float?   @default(0)
+  serviceCategory String?  // electrician | plumber | handyman | repair | etc
+  serviceTags     Json?    // ["розетки","проводка"]
+  createdAt       DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, vkPostId])
+  @@index([publishedAt])
+  @@index([relevanceScore])
+  @@index([intentType])
+  @@index([serviceCategory])
+}
+
+model SearchRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  query     String
+  service   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Service {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  synonyms   ServiceSynonym[]
+  candidates ServiceCandidate[]
+}
+
+model ServiceSynonym {
+  id        String   @id @default(cuid())
+  serviceId String
+  value     String
+  createdAt DateTime @default(now())
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, value])
+  @@index([value])
+}
+
+model ServiceCandidate {
+  id                 String   @id @default(cuid())
+  normalizedValue     String   @unique
+  rawExamples         Json?    // [{ postId, groupId, text, publishedAt }]
+  sourceIds           Json?    // ["groupId1","groupId2"] for sourceCount
+  dayDates            Json?    // ["2026-03-18"] for sourceDays
+  occurrences         Int      @default(0)
+  demandOccurrences   Int      @default(0)
+  sourceCount         Int      @default(0)
+  sourceDays          Int      @default(0)
+  status              String   @default("pending") // pending | approved | rejected | mapped
+  mappedServiceId     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  mappedService Service? @relation(fields: [mappedServiceId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([occurrences])
+}

@@ -1,0 +1,15 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage
+.idea
+.vscode
+# Dev-only runtime config (backend writes locally; production build injects from VITE_API_URL)
+**/public/runtime-config.json
+
+.vercel

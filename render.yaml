@@ -1,0 +1,56 @@
+# Render Blueprint — monorepo root, backend in apps/backend
+services:
+  - type: web
+    name: vk-leads-backend
+    runtime: node
+    buildCommand: npm install && npm run build -w @vk-leads/shared && npm run build -w @vk-leads/backend && npm run db:generate -w @vk-leads/backend
+    startCommand: node apps/backend/dist/index.js
+    releaseCommand: npm run db:push -w @vk-leads/backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vk-leads-db
+          property: connectionString
+      - key: CORS_ORIGIN
+        sync: false
+      - key: VK_SECRET_KEY
+        sync: false
+      - key: ADMIN_LOGIN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_SESSION_SECRET
+        sync: false
+  - type: cron
+    name: vk-leads-discover-groups
+    runtime: node
+    schedule: "0 2 * * *"
+    buildCommand: npm install && npm run build -w @vk-leads/shared && npm run build -w @vk-leads/worker && npm run db:generate -w @vk-leads/worker
+    startCommand: node apps/worker/dist/index.js discover-groups
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vk-leads-db
+          property: connectionString
+      - key: VK_ACCESS_TOKEN
+        sync: false
+  - type: cron
+    name: vk-leads-collect-posts
+    runtime: node
+    schedule: "0 */6 * * *"
+    buildCommand: npm install && npm run build -w @vk-leads/shared && npm run build -w @vk-leads/worker && npm run db:generate -w @vk-leads/worker
+    startCommand: node apps/worker/dist/index.js collect-posts
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vk-leads-db
+          property: connectionString
+      - key: VK_ACCESS_TOKEN
+        sync: false
+
+databases:
+  - name: vk-leads-db
+    plan: free

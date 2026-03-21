@@ -1,0 +1,9 @@
+{
+  "buildCommand": "npm run build -w @vk-leads/shared && npm run build -w @vk-leads/frontend",
+  "outputDirectory": "apps/frontend/dist",
+  "installCommand": "npm install",
+  "framework": null,
+  "rewrites": [
+    { "source": "/((?!assets/|index\\.html|runtime-config\\.json).*)", "destination": "/index.html" }
+  ]
+}

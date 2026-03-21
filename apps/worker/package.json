@@ -1,0 +1,27 @@
+{
+  "name": "@vk-leads/worker",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "start:discover-groups": "node dist/index.js discover-groups",
+    "start:collect-posts": "node dist/index.js collect-posts",
+    "db:generate": "prisma generate",
+    "job:collect-posts": "tsx src/index.ts collect-posts",
+    "job:discover-groups": "tsx src/index.ts discover-groups"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@vk-leads/shared": "*",
+    "dotenv": "^17.3.1",
+    "ioredis": "^5.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.3.3"
+  }
+}
